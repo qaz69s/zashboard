@@ -139,11 +139,32 @@ const toHistory = (health: DaeHealthObservation[]): History => {
   ]
 }
 
+// On-demand probes answer with health_updated=false, so dae's own health
+// never reflects them, and select/fixed groups run no background checks at
+// all. Keep the newest probe result per node and let it stand in for (or
+// supersede) the engine's health sample, so a latency test is not thrown away
+// by the fetchProxies() that follows it.
+const probeHistory = new Map<string, History[number]>()
+
+const withProbe = (id: string, history: History): History => {
+  const probe = probeHistory.get(id)
+
+  if (!probe) return history
+
+  const engine = history[history.length - 1]
+
+  if (engine && new Date(engine.time).getTime() >= new Date(probe.time).getTime()) {
+    return history
+  }
+
+  return [...history, probe]
+}
+
 const nodeToProxy = (node: DaeNode): Proxy => ({
   id: node.id,
   name: displayName(node.id),
   type: node.protocol || 'Unknown',
-  history: toHistory(node.health),
+  history: withProbe(node.id, toHistory(node.health)),
   extra: {},
   now: '',
   icon: '',
@@ -317,11 +338,36 @@ const runProbe = (payload: DaeProbeRequest) =>
     }
   })
 
-const latencyOf = (result: DaeProbeResult, memberId: string) => {
-  const item = result.results.find((entry) => entry.member_id === memberId) ?? result.results[0]
+// With ip_version "any" dae answers one row per family for each member. A
+// member counts as reachable when any family answered; IPv4 wins the latency
+// when both did, since the later IPv6 row used to overwrite a healthy IPv4 one.
+const latenciesOf = (result: DaeProbeResult) => {
+  const best = new Map<string, { delay: number; ipv4: boolean; time: string }>()
 
-  return item?.state === 'healthy' ? Math.round(item.latency_ms ?? 0) : 0
+  for (const item of result.results) {
+    const delay = item.state === 'healthy' ? Math.round(item.latency_ms ?? 0) : 0
+    const ipv4 = item.ip_version === 'ipv4'
+    const current = best.get(item.member_id)
+
+    if (!current || (current.delay === 0 && delay > 0) || (delay > 0 && ipv4 && !current.ipv4)) {
+      best.set(item.member_id, { delay, ipv4, time: item.observed_at })
+    }
+  }
+
+  return best
 }
+
+const rememberProbes = (latencies: ReturnType<typeof latenciesOf>, url?: string) => {
+  // The IPv6 reachability test only feeds the IPv6 badge, not the latency.
+  if (url === IPV6_TEST_URL) return
+
+  for (const [id, { delay, time }] of latencies) {
+    probeHistory.set(id, { time: time || new Date().toISOString(), delay })
+  }
+}
+
+const latencyOf = (latencies: ReturnType<typeof latenciesOf>, memberId: string) =>
+  latencies.get(memberId)?.delay ?? 0
 
 const ipVersionFor = (url?: string): DaeProbeRequest['ip_version'] =>
   url === IPV6_TEST_URL ? 'ipv6' : 'any'
@@ -341,7 +387,11 @@ const testNode = async (name: string, url?: string) => {
     warmth: 'cold',
   })
 
-  return latencyOf(result, nodeId)
+  const latencies = latenciesOf(result)
+
+  rememberProbes(latencies, url)
+
+  return latencyOf(latencies, nodeId)
 }
 
 const testGroup = async (name: string, url?: string) => {
@@ -358,14 +408,18 @@ const testGroup = async (name: string, url?: string) => {
     warmth: 'cold',
   })
 
+  const best = latenciesOf(result)
+
+  rememberProbes(best, url)
+
   const latencies: Record<string, number> = {}
 
-  for (const item of result.results) {
-    const memberName = nameById.get(item.member_id)
+  for (const [memberId, { delay }] of best) {
+    const memberName = nameById.get(memberId)
 
     if (!memberName) continue
 
-    latencies[memberName] = item.state === 'healthy' ? Math.round(item.latency_ms ?? 0) : 0
+    latencies[memberName] = delay
   }
 
   return latencies
@@ -737,6 +791,7 @@ const resetSession = () => {
   session.flowsFetchedAt = 0
   probeStamps.length = 0
   nameById.clear()
+  probeHistory.clear()
   runtimeSample.value = undefined
   daeGroupDetails.value = []
   daeNodeList.value = []
