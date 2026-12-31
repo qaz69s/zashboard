@@ -1,0 +1,92 @@
+name: Manual Release
+
+# Cut a GitHub release by hand (Actions -> Manual Release -> Run workflow).
+# It builds every font variant, zips each dist folder and publishes them on a
+# release tagged v<package.json version>, always marked as the latest release.
+# dae's online dashboard upgrade downloads
+# releases/latest/download/dist-no-fonts.zip (or another dist*.zip variant)
+# from this repository, so every variant below must be on the release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manual-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag_name: ${{ steps.version.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Read version from package.json
+        id: version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "tag_name=v${version}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        font:
+          - { key: all, suffix: '' }
+          - { key: cdn, suffix: '-cdn-fonts' }
+          - { key: firasans, suffix: '-firasans-only' }
+          - { key: misans, suffix: '-misans-only' }
+          - { key: pingfang, suffix: '-pingfang-only' }
+          - { key: sarasa, suffix: '-sarasa-only' }
+          - { key: none, suffix: '-no-fonts' }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@v6
+
+      - name: Build and Zip the dist folder
+        env:
+          FONT: ${{ matrix.font.key }}
+        run: |
+          pnpm i --frozen-lockfile
+          pnpm run build
+          zip -r dist${{ matrix.font.suffix }}.zip dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist${{ matrix.font.suffix }}
+          path: dist${{ matrix.font.suffix }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Check every variant was built
+        run: |
+          for name in dist dist-cdn-fonts dist-firasans-only dist-misans-only dist-pingfang-only dist-sarasa-only dist-no-fonts; do
+            test -s "release/${name}.zip" || { echo "missing release/${name}.zip"; exit 1; }
+          done
+          ls -l release
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.version.outputs.tag_name }}
+          name: ${{ needs.version.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: false
+          make_latest: 'true'
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          files: release/*.zip
