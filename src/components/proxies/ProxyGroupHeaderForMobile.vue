@@ -1,15 +1,18 @@
 <template>
   <div class="relative flex h-18 shrink-0 flex-col justify-between">
-    <div
-      class="text-md truncate"
-      :class="proxyGroup.icon && 'pr-10'"
-    >
-      {{ proxyGroup.name }}
+    <div class="flex min-w-0 items-center gap-1.5">
+      <ProxyIcon
+        v-if="proxyGroup?.icon"
+        :icon="proxyGroup.icon"
+        :size="20"
+        :margin="0"
+        class="shrink-0"
+      />
+      <div class="text-md truncate">
+        {{ proxyGroup.name }}
+      </div>
     </div>
-    <div
-      class="text-base-content/40 flex min-w-0 items-center gap-2 truncate text-[11px]"
-      :class="proxyGroup.icon && 'pr-12'"
-    >
+    <div class="text-base-content/40 flex min-w-0 items-center gap-2 truncate text-[11px]">
       <span class="shrink-0 tracking-wider whitespace-nowrap uppercase tabular-nums">
         {{ proxyGroup.type }} · {{ proxiesCount }}
       </span>
@@ -46,13 +49,6 @@
         @click.stop="emit('latency-test')"
       />
     </div>
-    <ProxyIcon
-      v-if="proxyGroup?.icon"
-      :icon="proxyGroup.icon"
-      :size="40"
-      :margin="0"
-      class="absolute top-0 right-0"
-    />
   </div>
 </template>
 

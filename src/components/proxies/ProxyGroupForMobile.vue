@@ -34,7 +34,7 @@
         />
       </template>
       <div
-        class="max-h-108 min-h-0 overflow-y-auto overscroll-contain"
+        class="scrollbar-hidden max-h-108 min-h-0 overflow-y-auto overscroll-contain"
         :class="[PROXIES_PARENT_CLASS]"
         style="contain: layout style paint"
       >
