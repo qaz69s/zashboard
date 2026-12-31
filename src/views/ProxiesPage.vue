@@ -6,6 +6,7 @@
     <FolderManagerPanel v-if="foldersUiVisible && folderManagerOpen" />
     <div
       class="max-md:scrollbar-hidden relative h-full min-w-0 flex-1"
+      data-panel-recede
       :class="disableProxiesPageScroll ? 'overflow-y-hidden' : 'overflow-y-scroll'"
       :style="padding"
       ref="proxiesRef"

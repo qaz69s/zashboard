@@ -22,6 +22,7 @@
       v-model:open="open"
       :source="cardRef"
       :get-panel-style="getPanelStyle"
+      :bounds="getPanelBounds"
       @active-change="handlerPanelActive"
     >
       <template #header>
@@ -34,7 +35,7 @@
         />
       </template>
       <div
-        class="scrollbar-hidden max-h-108 min-h-0 overflow-y-auto overscroll-contain"
+        class="scrollbar-hidden min-h-0 overflow-y-auto overscroll-contain"
         :class="[PROXIES_PARENT_CLASS]"
         style="contain: layout style paint"
       >
@@ -71,21 +72,25 @@ const open = ref(false)
 const panelMounted = ref(false)
 const cardRef = ref<HTMLElement>(null!)
 
-const getPanelStyle = ({ left, right, top, bottom, height }: DOMRect): CSSProperties => {
+// Clarity's popover geometry: the panel spans the page width minus padding,
+// grows down from just above the card (or up from just below it for cards in
+// the lower half), and is nudged to stay between the top edge and the tab bar.
+const PANEL_EDGE = 6
+const getPanelBounds = () => ({ top: 12, bottom: window.innerHeight - 88 })
+
+const getPanelStyle = ({ left, right, top, bottom }: DOMRect): CSSProperties => {
   const { innerHeight, innerWidth } = window
-  const manyProxies = renderProxies.value.length > 4
-  const isTop = (top + bottom) * 0.5 < innerHeight * (manyProxies ? 0.7 : 0.5)
+  const bounds = getPanelBounds()
+  const growUp = (top + bottom) / 2 > (bounds.top + bounds.bottom) / 2
   const isLeft = left < innerWidth / 3
-  const sourceOffset = isTop ? top : innerHeight - bottom
-  const verticalOffset =
-    sourceOffset < innerHeight * 0.15 || (manyProxies && sourceOffset > innerHeight * 0.3)
-      ? innerHeight * 0.2
-      : sourceOffset
+  const maxHeight = Math.min(innerHeight * 0.72, bounds.bottom - bounds.top)
 
   return {
     width: 'calc(100vw - 1.5rem)',
-    maxHeight: `${Math.max(height, innerHeight - verticalOffset - 112)}px`,
-    [isTop ? 'top' : 'bottom']: `${verticalOffset}px`,
+    maxHeight: `${maxHeight}px`,
+    [growUp ? 'bottom' : 'top']: growUp
+      ? `${innerHeight - bottom - PANEL_EDGE}px`
+      : `${top - PANEL_EDGE}px`,
     [isLeft ? 'left' : 'right']: `${isLeft ? left : innerWidth - right}px`,
   }
 }

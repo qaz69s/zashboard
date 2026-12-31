@@ -1,25 +1,27 @@
 <template>
   <div class="relative flex h-18 shrink-0 flex-col justify-between">
-    <div class="flex min-w-0 items-center gap-1.5">
+    <div class="flex min-w-0 items-center gap-2">
       <ProxyIcon
         v-if="proxyGroup?.icon"
         :icon="proxyGroup.icon"
-        :size="20"
+        :size="36"
         :margin="0"
         class="shrink-0"
       />
-      <div class="text-md truncate">
-        {{ proxyGroup.name }}
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div class="text-md truncate leading-tight">
+          {{ proxyGroup.name }}
+        </div>
+        <div class="text-base-content/40 flex min-w-0 items-center gap-2 truncate text-[11px]">
+          <span class="shrink-0 tracking-wider whitespace-nowrap uppercase tabular-nums">
+            {{ proxyGroup.type }} · {{ proxiesCount }}
+          </span>
+          <ProxyGroupFilter
+            v-if="displayContent"
+            :group-name="name"
+          />
+        </div>
       </div>
-    </div>
-    <div class="text-base-content/40 flex min-w-0 items-center gap-2 truncate text-[11px]">
-      <span class="shrink-0 tracking-wider whitespace-nowrap uppercase tabular-nums">
-        {{ proxyGroup.type }} · {{ proxiesCount }}
-      </span>
-      <ProxyGroupFilter
-        v-if="displayContent"
-        :group-name="name"
-      />
     </div>
     <div class="flex items-center">
       <div class="flex flex-1 items-center gap-1 truncate">
@@ -35,19 +37,22 @@
           :mobile="true"
         />
       </div>
-      <div
-        v-if="!twoColumnProxyGroup || displayContent"
-        class="text-base-content/40 mr-2 min-w-12 shrink-0 text-right text-xs tabular-nums"
-      >
-        {{ prettyBytesHelper(downloadTotal) }}/s
+      <div class="panel-header-end flex shrink-0 items-center">
+        <div
+          v-if="!twoColumnProxyGroup || displayContent"
+          class="text-base-content/40 mr-2 min-w-12 shrink-0 text-right text-xs tabular-nums"
+          :class="twoColumnProxyGroup && 'panel-header-fade'"
+        >
+          {{ prettyBytesHelper(downloadTotal) }}/s
+        </div>
+        <LatencyTag
+          :class="twMerge('bg-base-200/40 hover:bg-base-200/70 z-10')"
+          :loading="isLatencyTesting"
+          :name="proxyGroup.now"
+          :group-name="proxyGroup.name"
+          @click.stop="emit('latency-test')"
+        />
       </div>
-      <LatencyTag
-        :class="twMerge('bg-base-200/40 hover:bg-base-200/70 z-10')"
-        :loading="isLatencyTesting"
-        :name="proxyGroup.now"
-        :group-name="proxyGroup.name"
-        @click.stop="emit('latency-test')"
-      />
     </div>
   </div>
 </template>

@@ -9,10 +9,13 @@ export type PanelMotion = {
 // settles, closing is critically damped so the panel lands back on its card
 // with no bounce. Both are physical springs, so a reversal mid-flight keeps
 // its pace instead of restarting a fixed-length curve.
-type Spring = { damping: number; stiffness: number }
+export type Spring = { damping: number; stiffness: number }
 
-const OPEN_SPRING: Spring = { damping: 0.9, stiffness: 380 }
+const OPEN_SPRING: Spring = { damping: 0.84, stiffness: 340 }
 const CLOSE_SPRING: Spring = { damping: 1, stiffness: 460 }
+// Depth (backdrop dim + page recede) eases in on its own, slightly slower than
+// the frame, the way Clarity's popover does.
+export const DEPTH_SPRING: Spring = { damping: 1, stiffness: 260 }
 
 const SAMPLE_MS = 1000 / 120
 const STEP_S = 1 / 960
@@ -49,12 +52,15 @@ const simulate = (from: number, target: number, { damping, stiffness }: Spring) 
   return samples
 }
 
-export const createPanelMotion = (from: number, target: number): PanelMotion => {
+export const createPanelMotion = (from: number, target: number): PanelMotion =>
+  createSpringMotion(from, target, target > from ? OPEN_SPRING : CLOSE_SPRING)
+
+export const createSpringMotion = (from: number, target: number, spring: Spring): PanelMotion => {
   if (from === target) {
     return { duration: 0, points: [{ offset: 1, position: target }], sample: () => target }
   }
 
-  const samples = simulate(from, target, target > from ? OPEN_SPRING : CLOSE_SPRING)
+  const samples = simulate(from, target, spring)
   const steps = samples.length - 1
   const duration = steps * SAMPLE_MS
   const sample = (elapsed: number) => {
