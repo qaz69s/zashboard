@@ -23,6 +23,7 @@ import {
   selectDaeGroupMemberAPI,
   startDaeReloadAPI,
   updateDaeGeoDataAPI,
+  upgradeDaeUIAPI,
   waitForDaeOperation,
 } from '@/api/dae'
 import { proxyMap, proxyProviederList } from '@/assembly/proxies/state'
@@ -911,7 +912,9 @@ export const daeDriver: Driver = {
     },
     upgradeCore: () => unsupported('upgradeCore'),
     restartCore: () => unsupported('restartCore'),
-    upgradeUI: () => unsupported('upgradeUI'),
+    upgradeUI: async () => {
+      await upgradeDaeUIAPI()
+    },
     getStorage: () => unsupported('getStorage'),
     setStorage: () => unsupported('setStorage'),
     deleteStorage: () => unsupported('deleteStorage'),

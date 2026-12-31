@@ -129,7 +129,15 @@ export type DaeCapabilities = {
       checksum?: 'sha256sum' | 'pinned' | null
       lifecycle?: { file_values: 'start' | 'activation'; overrides_persist: boolean }
     }
+    ui_upgrade?: DaeAvailable & { source?: string }
   }
+}
+
+export type DaeUIUpgradeResult = {
+  ui_dir: string
+  source: string
+  upgraded_at: DaeTimestamp
+  bytes: number
 }
 
 export type DaeRuntimeSettingField =

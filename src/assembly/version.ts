@@ -145,15 +145,27 @@ const fetchIsCoreUpdateAvailable = async () => {
   return !assets.some(({ name }) => name.includes(versionNumber))
 }
 
+// Update checks follow this fork's releases, which is also where dae's
+// /api/v1/ui/upgrade downloads dist.zip from.
+export const ZASHBOARD_REPO = 'qaz69s/zashboard'
+export const ZASHBOARD_REPO_URL = `https://github.com/${ZASHBOARD_REPO}`
+export const ZASHBOARD_UPSTREAM_REPO_URL = 'https://github.com/Zephyruso/zashboard'
+
 export const checkUIUpdate = async () => {
   const { tag_name } = await fetchWithLocalCache<{ tag_name: string }>(
-    'https://api.github.com/repos/Zephyruso/zashboard/releases/latest',
+    `https://api.github.com/repos/${ZASHBOARD_REPO}/releases/latest`,
     zashboardVersion.value,
   )
 
   isUIUpdateAvailable.value = Boolean(tag_name && tag_name !== `v${zashboardVersion.value}`)
 
-  if (isUIUpdateAvailable.value && autoUpgradeDashboard.value) {
-    upgradeUI().catch(() => {})
-  }
+  if (!isUIUpdateAvailable.value || !autoUpgradeDashboard.value) return
+
+  // Capabilities (dae's ui_upgrade in particular) are only known once the
+  // active backend has been probed.
+  await coreReady()
+
+  if (!can('dashboardUpgrade')) return
+
+  upgradeUI().catch(() => {})
 }

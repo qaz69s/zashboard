@@ -10,7 +10,7 @@
           <span class="bg-secondary h-2 w-2 rounded-full"></span>
         </span>
         <a
-          href="https://github.com/Zephyruso/zashboard"
+          :href="ZASHBOARD_REPO_URL"
           target="_blank"
           class="text-lg font-semibold"
         >
@@ -26,6 +26,13 @@
           </span>
         </a>
       </div>
+      <a
+        :href="ZASHBOARD_UPSTREAM_REPO_URL"
+        target="_blank"
+        class="text-xs opacity-50 hover:opacity-80"
+      >
+        fork of Zephyruso/zashboard
+      </a>
     </div>
 
     <StyleSettings />
@@ -34,7 +41,12 @@
 </template>
 
 <script setup lang="ts">
-import { isUIUpdateAvailable, zashboardVersion } from '@/assembly/version'
+import {
+  isUIUpdateAvailable,
+  ZASHBOARD_REPO_URL,
+  ZASHBOARD_UPSTREAM_REPO_URL,
+  zashboardVersion,
+} from '@/assembly/version'
 import GeneralSettings from './GeneralSettings.vue'
 import StyleSettings from './StyleSettings.vue'
 
