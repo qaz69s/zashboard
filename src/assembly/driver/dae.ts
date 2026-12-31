@@ -28,6 +28,7 @@ import {
 import { proxyMap, proxyProviederList } from '@/assembly/proxies/state'
 import { IPV6_TEST_URL, LOG_LEVEL } from '@/constant'
 import { showNotification } from '@/helper/notification'
+import { activeBackend } from '@/store/setup'
 import type {
   Connection,
   DaeConnection,
@@ -120,10 +121,40 @@ const assignNames = (entities: { id: string; name: string }[]) => {
 
 const displayName = (id: string) => nameById.get(id) ?? id
 
-const pickHealth = (health: DaeHealthObservation[]) => {
-  const tcp = health.find((item) => item.transport === 'tcp')
+// dae reports one observation per transport/family. The first tcp row can be
+// an unavailable IPv6 sample while IPv4 is healthy, so rank the rows: healthy
+// tcp over IPv4 first, then any healthy tcp, then any tcp, then anything; the
+// newest observation wins among rows of the same rank.
+const healthRank = (item: DaeHealthObservation) => {
+  const tcp = item.transport === 'tcp'
+  const healthy = item.state === 'healthy'
 
-  return tcp ?? health[0]
+  if (tcp && healthy && item.ip_version === 'ipv4') return 0
+  if (tcp && healthy) return 1
+  if (tcp) return 2
+  return 3
+}
+
+const observedAt = (item: DaeHealthObservation) => {
+  const time = new Date(item.observed_at).getTime()
+
+  return Number.isFinite(time) ? time : 0
+}
+
+const pickHealth = (health: DaeHealthObservation[]) => {
+  let best: DaeHealthObservation | undefined
+  let bestRank = Infinity
+
+  for (const item of health) {
+    const rank = healthRank(item)
+
+    if (rank < bestRank || (rank === bestRank && best && observedAt(item) > observedAt(best))) {
+      best = item
+      bestRank = rank
+    }
+  }
+
+  return best
 }
 
 const toHistory = (health: DaeHealthObservation[]): History => {
@@ -145,6 +176,70 @@ const toHistory = (health: DaeHealthObservation[]): History => {
 // supersede) the engine's health sample, so a latency test is not thrown away
 // by the fetchProxies() that follows it.
 const probeHistory = new Map<string, History[number]>()
+
+// Probe results are also kept in localStorage per backend, so a reload does
+// not lose the latency a recent test measured. Entries older than
+// PROBE_CACHE_TTL are dropped when loading and saving.
+const PROBE_CACHE_TTL = 30 * 60 * 1000
+const PROBE_CACHE_PREFIX = 'cache/dae-probe-history/'
+
+const probeCacheKey = () => {
+  const uuid = activeBackend.value?.uuid
+
+  return uuid ? PROBE_CACHE_PREFIX + uuid : ''
+}
+
+const isFreshProbe = (probe: History[number] | undefined, now: number) => {
+  if (!probe || typeof probe.time !== 'string' || typeof probe.delay !== 'number') return false
+
+  const time = new Date(probe.time).getTime()
+
+  return Number.isFinite(time) && now - time < PROBE_CACHE_TTL
+}
+
+const loadProbeHistory = () => {
+  const key = probeCacheKey()
+
+  if (!key) return
+
+  try {
+    const raw = localStorage.getItem(key)
+
+    if (!raw) return
+
+    const cached = JSON.parse(raw) as Record<string, History[number]>
+    const now = Date.now()
+
+    for (const [id, probe] of Object.entries(cached ?? {})) {
+      if (isFreshProbe(probe, now)) probeHistory.set(id, { time: probe.time, delay: probe.delay })
+    }
+  } catch {
+    // A corrupt cache only costs the cached latencies.
+  }
+}
+
+const saveProbeHistory = () => {
+  const key = probeCacheKey()
+
+  if (!key) return
+
+  const now = Date.now()
+  const fresh: Record<string, History[number]> = {}
+
+  for (const [id, probe] of probeHistory) {
+    if (isFreshProbe(probe, now)) fresh[id] = probe
+  }
+
+  try {
+    if (Object.keys(fresh).length) {
+      localStorage.setItem(key, JSON.stringify(fresh))
+    } else {
+      localStorage.removeItem(key)
+    }
+  } catch {
+    // Storage full or unavailable: keep the in-memory results only.
+  }
+}
 
 const withProbe = (id: string, history: History): History => {
   const probe = probeHistory.get(id)
@@ -364,6 +459,8 @@ const rememberProbes = (latencies: ReturnType<typeof latenciesOf>, url?: string)
   for (const [id, { delay, time }] of latencies) {
     probeHistory.set(id, { time: time || new Date().toISOString(), delay })
   }
+
+  saveProbeHistory()
 }
 
 const latencyOf = (latencies: ReturnType<typeof latenciesOf>, memberId: string) =>
@@ -792,6 +889,7 @@ const resetSession = () => {
   probeStamps.length = 0
   nameById.clear()
   probeHistory.clear()
+  loadProbeHistory()
   runtimeSample.value = undefined
   daeGroupDetails.value = []
   daeNodeList.value = []

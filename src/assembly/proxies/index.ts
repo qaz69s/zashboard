@@ -1,4 +1,5 @@
 export * from './actions'
+export * from './auto-latency'
 export * from './latency'
 export * from './smart'
 export * from './state'

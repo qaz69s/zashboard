@@ -347,6 +347,11 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         section: 'latency',
       },
       {
+        key: `${SETTINGS_MENU_KEY.proxies}.autoLatencyTestOnOpen`,
+        label: 'autoLatencyTestOnOpen',
+        section: 'latency',
+      },
+      {
         key: `${SETTINGS_MENU_KEY.proxies}.independentLatencyTest`,
         label: 'independentLatencyTest',
         section: 'latency',

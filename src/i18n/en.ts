@@ -261,6 +261,9 @@ const en = {
   updateFinishedTip: '{number} update(s) finished',
 
   independentLatencyTest: 'Independent latency test',
+  autoLatencyTestOnOpen: 'Auto test latency on open',
+  autoLatencyTestOnOpenTip:
+    'When opening the dashboard on a dae backend, test the latency of groups that have no latency yet (dae only checks groups used by routing rules). Runs once per session in the background.',
   independentLatencyTestTip:
     "When enabled, the latency test will use URLs specified in the configuration file instead of zashboard's URL settings. Latency will be displayed independently based on the URLs set in policy groups.",
   search: 'Search',

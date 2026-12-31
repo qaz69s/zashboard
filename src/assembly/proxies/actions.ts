@@ -7,7 +7,7 @@ import { automaticDisconnection, iconReflectList, IPv6test } from '@/store/setti
 import type { Proxy } from '@/types'
 import { last } from 'lodash'
 import { initSmartWeights } from './smart'
-import { IPv6Map, proxyGroupList, proxyMap, proxyProviederList } from './state'
+import { IPv6Map, proxiesFetchedAt, proxyGroupList, proxyMap, proxyProviederList } from './state'
 
 const getIPv6FromExtra = (proxy: Proxy) => {
   const ipv6History = proxy.extra?.[IPV6_TEST_URL]?.history
@@ -83,6 +83,8 @@ export const fetchProxies = async () => {
   if (includesSmartGroup) {
     initSmartWeights()
   }
+
+  proxiesFetchedAt.value = Date.now()
 }
 
 export const handlerProxySelect = async (proxyGroupName: string, proxyName: string) => {

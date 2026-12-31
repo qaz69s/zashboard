@@ -10,6 +10,8 @@ export const proxyGroupList = ref<string[]>([])
 export const proxyMap = ref<Record<string, Proxy>>({})
 export const IPv6Map = useStorage<Record<string, boolean>>('cache/ipv6-map', {})
 export const proxyProviederList = ref<ProxyProvider[]>([])
+// Bumped after every fetchProxies() that applied a fresh payload.
+export const proxiesFetchedAt = ref(0)
 
 export type LatencyMap = Map<string, number>
 

@@ -145,10 +145,22 @@ const testLatencyOneByOneWithTip = async (
   })
 }
 
-export const proxyGroupLatencyTest = async (proxyGroupName: string) => {
+export type GroupLatencyTestOptions = {
+  // Background runs (the auto test on open) skip the result toasts and error
+  // notifications; the latency still lands in the UI through fetchProxies().
+  silent?: boolean
+}
+
+export const proxyGroupLatencyTest = async (
+  proxyGroupName: string,
+  { silent = false }: GroupLatencyTestOptions = {},
+) => {
   if (!can('latencyTest')) return
 
   const proxyNode = proxyMap.value[proxyGroupName]
+
+  if (!proxyNode) return
+
   const all = (proxyNode.all ?? []).filter(isLatencyTestable)
   const url = getTestUrl(proxyGroupName)
 
@@ -189,11 +201,13 @@ export const proxyGroupLatencyTest = async (proxyGroupName: string) => {
   try {
     await driver().proxies.testGroup(proxyGroupName, url, timeout)
   } catch (e) {
-    notifyRequestError(e)
+    if (!silent) notifyRequestError(e)
     return
   } finally {
-    await fetchProxies()
+    await (silent ? fetchProxies().catch(() => {}) : fetchProxies())
   }
+
+  if (silent) return
 
   const total = all.length
   const testFailed = all.filter(

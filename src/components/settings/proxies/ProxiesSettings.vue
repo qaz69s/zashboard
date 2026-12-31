@@ -85,6 +85,23 @@
             v-model="IPv6test"
           />
         </SettingItem>
+        <SettingItem
+          v-if="showAutoLatencyTestOnOpen"
+          :setting-key="k.autoLatencyTestOnOpen"
+        >
+          <div class="setting-item-label">
+            {{ $t('autoLatencyTestOnOpen') }}
+            <QuestionMarkCircleIcon
+              class="h-4 w-4"
+              @mouseenter="autoLatencyTestOnOpenTip"
+            />
+          </div>
+          <input
+            class="toggle"
+            type="checkbox"
+            v-model="autoLatencyTestOnOpen"
+          />
+        </SettingItem>
         <SettingItem :setting-key="k.independentLatencyTest">
           <div class="setting-item-label">
             {{ $t('independentLatencyTest') }}
@@ -220,6 +237,7 @@ import { FOLDER_MODE, PROXY_CARD_SIZE, PROXY_PREVIEW_TYPE, SPEEDTEST_MODE } from
 import { useTooltip } from '@/composables/use-tooltip'
 import { getMinCardWidth } from '@/helper/utils'
 import {
+  autoLatencyTestOnOpen,
   displayGlobalByMode,
   independentLatencyTest,
   IPv6test,
@@ -237,6 +255,7 @@ import {
   proxyFolderMode,
   twoColumnProxyGroup,
 } from '@/store/settings'
+import { activeBackend } from '@/store/setup'
 import { QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -252,6 +271,11 @@ const isVisibleLowLatency = useIsSettingVisible(k.lowLatencyDesc)
 const isVisibleMediumLatency = useIsSettingVisible(k.mediumLatencyDesc)
 const isVisibleIpv6Test = useIsSettingVisible(k.ipv6Test)
 const isVisibleIndependentLatencyTest = useIsSettingVisible(k.independentLatencyTest)
+const isVisibleAutoLatencyTestOnOpen = useIsSettingVisible(k.autoLatencyTestOnOpen)
+// Only dae needs it: its engine skips health checks for groups no rule uses.
+const showAutoLatencyTestOnOpen = computed(
+  () => activeBackend.value?.type === 'dae' && can('latencyTest'),
+)
 const isVisibleGroupTestUrls = useIsSettingVisible(k.groupTestUrls)
 const isVisibleTwoColumnProxyGroup = useIsSettingVisible(k.twoColumnProxyGroup)
 const isVisibleProxyFolderMode = useIsSettingVisible(k.proxyFolderMode)
@@ -267,6 +291,9 @@ const { showTip } = useTooltip()
 const { t } = useI18n()
 const speedtestModeTip = (e: Event) => {
   return showTip(e, t('speedtestModeTip'))
+}
+const autoLatencyTestOnOpenTip = (e: Event) => {
+  return showTip(e, t('autoLatencyTestOnOpenTip'))
 }
 const independentLatencyTestTip = (e: Event) => {
   return showTip(e, t('independentLatencyTestTip'))
@@ -285,6 +312,7 @@ const hasVisibleLatencyItems = computed(() => {
     isVisibleMediumLatency.value ||
     isVisibleIpv6Test.value ||
     isVisibleIndependentLatencyTest.value ||
+    (showAutoLatencyTestOnOpen.value && isVisibleAutoLatencyTestOnOpen.value) ||
     (independentLatencyTest.value && isVisibleGroupTestUrls.value)
   )
 })
