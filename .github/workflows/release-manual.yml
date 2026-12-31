@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 concurrency:
   group: manual-release
@@ -90,3 +91,44 @@ jobs:
           fail_on_unmatched_files: true
           generate_release_notes: true
           files: release/*.zip
+
+  release-image:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # ghcr.io image names must be lowercase and belong to this repo's owner.
+      - name: image name
+        id: image
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "name=ghcr.io/${owner}/zashboard" >> "$GITHUB_OUTPUT"
+
+      - name: set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: set up docker buildx
+        uses: docker/setup-buildx-action@v4
+        id: buildx
+
+      - name: login to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.PAT || secrets.GITHUB_TOKEN }}
+
+      - name: build and publish ghcr.io docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          builder: ${{ steps.buildx.outputs.name }}
+          file: Dockerfile
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:${{ needs.version.outputs.tag_name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
