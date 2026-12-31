@@ -52,6 +52,11 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         section: 'settingsSectionCoreOperations',
       },
       {
+        key: `${SETTINGS_MENU_KEY.backend}.upgradeDashboard`,
+        label: 'upgradeDashboard',
+        section: 'settingsSectionCoreOperations',
+      },
+      {
         key: `${SETTINGS_MENU_KEY.backend}.restartCore`,
         label: 'restartCore',
         section: 'settingsSectionCoreOperations',
@@ -344,6 +349,11 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       {
         key: `${SETTINGS_MENU_KEY.proxies}.ipv6Test`,
         label: 'ipv6Test',
+        section: 'latency',
+      },
+      {
+        key: `${SETTINGS_MENU_KEY.proxies}.autoLatencyTestOnOpen`,
+        label: 'autoLatencyTestOnOpen',
         section: 'latency',
       },
       {

@@ -142,6 +142,10 @@ const zh: LANG_MESSAGE = {
   automaticDisconnection: '切换节点时自动断开连接',
   backend: '后端',
   upgradeCore: '升级核心',
+  upgradeDashboardConfirm: '确定要升级面板吗？dae 会下载最新版本，完成后页面将自动刷新。',
+  upgradeDaeCoreConfirmTo: '确定要将 dae 升级到 {version} 吗？dae 会重启，代理服务将中断几秒。',
+  coreUpgradeRestartingTip: '核心已升级，正在等待 dae 重启…',
+  latestCoreVersion: '最新',
   upgradeCoreConfirm: '确定要升级核心吗？核心会重启，代理服务将短暂中断。',
   upgradeToRelease: '升级到 Release',
   upgradeToAlpha: '升级到 Alpha',
@@ -258,6 +262,9 @@ const zh: LANG_MESSAGE = {
   updateFinishedTip: '{number} 更新完成',
 
   independentLatencyTest: '独立延迟测试',
+  autoLatencyTestOnOpen: '打开时自动测试延迟',
+  autoLatencyTestOnOpenTip:
+    '在 dae 后端打开面板时，自动在后台测试尚无延迟数据的策略组（dae 只会检查路由规则引用的组）。每次会话只运行一次。',
   independentLatencyTestTip:
     '开启独立延迟测试会在测速中尽可能的使用配置文件中的url覆盖面板设置的url，并展示根据策略组设置的url获取的延迟。',
   search: '搜索',

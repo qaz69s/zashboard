@@ -8,7 +8,15 @@ import {
 } from '@/assembly/config'
 import { fetchProxies, flushSmartGroupWeights, hasSmartGroup } from '@/assembly/proxies'
 import { fetchRules } from '@/assembly/rules'
-import { restartCore } from '@/assembly/version'
+import { startBackendSession } from '@/assembly/session'
+import {
+  latestCoreVersion,
+  restartCore,
+  upgradeCore,
+  upgradeUI,
+  version,
+  waitForCoreRestart,
+} from '@/assembly/version'
 import { BACKEND_ITEM_KEYS } from '@/config/settings-items'
 import { showConfirmDialog } from '@/helper/confirm-dialog'
 import { notifyActionPending, showNotification } from '@/helper/notification'
@@ -21,6 +29,7 @@ import {
   ArrowPathIcon,
   ArrowPathRoundedSquareIcon,
   ArrowUpCircleIcon,
+  ArrowUpOnSquareIcon,
   DocumentTextIcon,
   PencilSquareIcon,
   TrashIcon,
@@ -54,6 +63,48 @@ const isGeoUpdating = ref(false)
 const isDNSCacheFlushing = ref(false)
 const isFakeIPFlushing = ref(false)
 const isSmartWeightsFlushing = ref(false)
+const isDaeCoreUpgrading = ref(false)
+const isDashboardUpgrading = ref(false)
+
+// dae replaces its binary, answers 202 and restarts; wait for it to come back
+// and start a fresh session so version, capabilities and streams reconnect.
+const upgradeDaeCore = async () => {
+  if (isDaeCoreUpgrading.value) return
+
+  const { confirmed } = await showConfirmDialog({
+    title: i18n.global.t('upgradeCore'),
+    message: latestCoreVersion.value
+      ? i18n.global.t('upgradeDaeCoreConfirmTo', { version: latestCoreVersion.value })
+      : i18n.global.t('upgradeCoreConfirm'),
+  })
+
+  if (!confirmed || isDaeCoreUpgrading.value) return
+
+  isDaeCoreUpgrading.value = true
+  const notifyKey = notifyActionPending('upgradeCore')
+  const previousVersion = version.value || ''
+
+  try {
+    await upgradeCore('auto')
+    showNotification({
+      key: notifyKey,
+      content: 'coreUpgradeRestartingTip',
+      type: 'alert-info',
+      timeout: 0,
+    })
+    await waitForCoreRestart(previousVersion)
+    showNotification({
+      key: notifyKey,
+      content: 'upgradeSuccess',
+      type: 'alert-success',
+    })
+    startBackendSession()
+  } catch (e) {
+    notifyRequestError(e, notifyKey)
+  } finally {
+    isDaeCoreUpgrading.value = false
+  }
+}
 
 const runOnce = async (
   label: string,
@@ -93,7 +144,18 @@ export const backendActions = computed<BackendAction[]>(() => {
 
   const actions: BackendAction[] = []
 
-  if (can('coreUpgrade') && !activeBackend.value?.disableUpgradeCore) {
+  const isDae = activeBackend.value.type === 'dae'
+
+  if (isDae && can('coreUpgrade') && !activeBackend.value.disableUpgradeCore) {
+    actions.push({
+      key: k.upgradeCore,
+      label: 'upgradeCore',
+      icon: ArrowUpCircleIcon,
+      running: isDaeCoreUpgrading.value,
+      opensModal: false,
+      run: () => upgradeDaeCore(),
+    })
+  } else if (can('coreUpgrade') && !activeBackend.value?.disableUpgradeCore) {
     actions.push({
       key: k.upgradeCore,
       label: 'upgradeCore',
@@ -101,6 +163,26 @@ export const backendActions = computed<BackendAction[]>(() => {
       running: false,
       opensModal: true,
       run: () => (showUpgradeCoreModal.value = true),
+    })
+  }
+
+  if (isDae && can('dashboardUpgrade')) {
+    actions.push({
+      key: k.upgradeDashboard,
+      label: 'upgradeDashboard',
+      icon: ArrowUpOnSquareIcon,
+      running: isDashboardUpgrading.value,
+      opensModal: false,
+      run: () =>
+        runOnce(
+          'upgradeDashboard',
+          isDashboardUpgrading,
+          upgradeUI,
+          'upgradeSuccess',
+          // dae swapped the files on disk; reload so the new build is served.
+          () => setTimeout(() => window.location.reload(), 1000),
+          { title: 'upgradeDashboard', message: 'upgradeDashboardConfirm' },
+        ),
     })
   }
 

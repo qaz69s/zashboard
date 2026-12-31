@@ -9,6 +9,8 @@ import type {
   DaeConfigSourceContent,
   DaeConfigValidation,
   DaeConnectionList,
+  DaeCoreUpgradeAccepted,
+  DaeCoreUpgradeStatus,
   DaeDatapath,
   DaeDeleteResult,
   DaeDnsCacheList,
@@ -41,6 +43,7 @@ import type {
   DaeSelectionResult,
   DaeTraceInput,
   DaeTrafficHistory,
+  DaeUIUpgradeResult,
   DaeVersion,
 } from '@/types'
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios'
@@ -237,6 +240,22 @@ export const fetchDaeGeoDataAPI = () => get<DaeGeoData>('/geodata')
 export const updateDaeGeoDataAPI = () => settled(post<DaeOperationAccepted>('/geodata/update'))
 
 export const flushDaeDnsCacheAPI = () => post('/dns/cache/flush')
+
+// Downloading and unpacking the dashboard archive can take a while on a slow
+// link, so allow well beyond the default request timeout.
+const UI_UPGRADE_TIMEOUT = 5 * 60 * 1000
+
+export const upgradeDaeUIAPI = () =>
+  post<DaeUIUpgradeResult>('/ui/upgrade', undefined, { timeout: UI_UPGRADE_TIMEOUT })
+
+// Asks GitHub through dae for the newest release; 502 when unreachable.
+export const fetchDaeCoreUpgradeAPI = () =>
+  get<DaeCoreUpgradeStatus>('/core/upgrade', { timeout: 30000 })
+
+// 202 once the new binary is in place; dae exits about a second later and its
+// service manager starts it again, so the backend drops for a few seconds.
+export const upgradeDaeCoreAPI = () =>
+  post<DaeCoreUpgradeAccepted>('/core/upgrade', undefined, { timeout: UI_UPGRADE_TIMEOUT })
 
 export const queryDaeDnsAPI = (payload: {
   domain: string

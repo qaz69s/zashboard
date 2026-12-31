@@ -344,6 +344,7 @@ export const hideUnavailableProxies = useStorage('config/hide-unavailable-proxie
 export const lowLatency = useStorage('config/low-latency', 400)
 export const mediumLatency = useStorage('config/medium-latency', 800)
 export const IPv6test = useStorage('config/ipv6-test', false)
+export const autoLatencyTestOnOpen = useStorage('config/auto-latency-test-on-open', true)
 export const proxyCardSize = useStorage<PROXY_CARD_SIZE>(
   'config/proxy-card-size',
   PROXY_CARD_SIZE.LARGE,

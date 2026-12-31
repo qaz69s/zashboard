@@ -108,6 +108,9 @@ const daeCaps = computed<Caps>(() => {
   const settingFields = resources?.runtime_settings?.fields ?? []
 
   return {
+    dashboardUpgrade: resources?.ui_upgrade?.available === true,
+    coreUpgrade: resources?.core_upgrade?.available === true,
+    coreUpdateCheck: resources?.core_upgrade?.available === true,
     reloadConfigs: resources?.reload?.available === true,
     updateGeoDatabase: resources?.geodata?.can_update === true,
 

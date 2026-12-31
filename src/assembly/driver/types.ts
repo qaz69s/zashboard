@@ -92,6 +92,12 @@ export interface ConnectionAccessor {
   smartBlock(connection: Connection): string | undefined
 }
 
+export interface CoreUpdateInfo {
+  available: boolean
+  current: string
+  latest: string
+}
+
 export interface SystemDriver {
   probe(
     backend: Backend,
@@ -103,6 +109,9 @@ export interface SystemDriver {
   upgradeCore(channel: 'release' | 'alpha' | 'auto'): Promise<void>
   restartCore(): Promise<void>
   upgradeUI(): Promise<void>
+  // Backends that report their own update state (dae) answer here instead of
+  // the dashboard checking mihomo's GitHub releases.
+  checkCoreUpdate?(): Promise<CoreUpdateInfo>
   getStorage(): Promise<Record<string, unknown>>
   setStorage(value: Record<string, string>): Promise<void>
   deleteStorage(): Promise<void>
