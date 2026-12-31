@@ -144,6 +144,12 @@ const ru: LANG_MESSAGE = {
   tunMode: 'Режим Tun',
   tunStack: 'Стек Tun',
   upgradeCore: 'Обновить ядро до новой версии',
+  upgradeDashboardConfirm:
+    'Обновить панель сейчас? dae загрузит последний релиз, затем страница перезагрузится.',
+  upgradeDaeCoreConfirmTo:
+    'Обновить dae до {version}? dae перезапустится, прокси будет недоступен несколько секунд.',
+  coreUpgradeRestartingTip: 'Ядро обновлено, ожидание перезапуска dae…',
+  latestCoreVersion: 'Последняя',
   upgradeCoreConfirm:
     'Обновить ядро сейчас? Ядро будет перезапущено, работа прокси ненадолго прервётся.',
   upgradeToRelease: 'Обновить ядро до Release',

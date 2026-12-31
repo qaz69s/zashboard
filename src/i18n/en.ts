@@ -142,6 +142,12 @@ const en = {
   tunMode: 'TUN mode',
   tunStack: 'TUN stack',
   upgradeCore: 'Upgrade core',
+  upgradeDashboardConfirm:
+    'Upgrade the dashboard now? dae downloads the latest release and the page reloads afterwards.',
+  upgradeDaeCoreConfirmTo:
+    'Upgrade dae to {version} now? dae restarts and the proxy service is interrupted for a few seconds.',
+  coreUpgradeRestartingTip: 'Core upgraded, waiting for dae to restart…',
+  latestCoreVersion: 'Latest',
   upgradeCoreConfirm:
     'Upgrade the core now? The core will restart and the proxy service will be briefly interrupted.',
   upgradeToRelease: 'Upgrade to stable release',

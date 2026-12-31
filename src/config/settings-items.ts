@@ -52,6 +52,11 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         section: 'settingsSectionCoreOperations',
       },
       {
+        key: `${SETTINGS_MENU_KEY.backend}.upgradeDashboard`,
+        label: 'upgradeDashboard',
+        section: 'settingsSectionCoreOperations',
+      },
+      {
         key: `${SETTINGS_MENU_KEY.backend}.restartCore`,
         label: 'restartCore',
         section: 'settingsSectionCoreOperations',

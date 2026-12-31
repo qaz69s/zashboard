@@ -28,6 +28,13 @@
                   {{ $t('backend') }}
                   <BackendVersion class="text-sm font-normal" />
                 </a>
+                <span
+                  v-if="isCoreUpdateAvailable && latestCoreVersion"
+                  class="badge badge-secondary badge-sm ml-2"
+                  :title="$t('latestCoreVersion')"
+                >
+                  {{ $t('latestCoreVersion') }}: {{ latestCoreVersion }}
+                </span>
               </div>
             </div>
             <BackendSwitch :show-actions="false" />
@@ -130,7 +137,7 @@
         </SettingItem>
         <SettingItem
           :setting-key="k.autoUpgradeCore"
-          :when="checkUpgradeCore"
+          :when="checkUpgradeCore && !isDae"
           class="settings-dependent-item"
         >
           <div class="setting-item-label">{{ $t('autoUpgradeCore') }}</div>
@@ -185,7 +192,7 @@
 import { can } from '@/assembly/backend'
 import { daeCapabilities } from '@/assembly/capabilities'
 import { configs, updateConfigs } from '@/assembly/config'
-import { coreBrand, isCoreUpdateAvailable } from '@/assembly/version'
+import { coreBrand, isCoreUpdateAvailable, latestCoreVersion } from '@/assembly/version'
 import BackendVersion from '@/components/common/BackendVersion.vue'
 import SelectInput, { type SelectOption } from '@/components/common/SelectInput.vue'
 import BackendPortsGrid from '@/components/settings/backend/BackendPortsGrid.vue'
@@ -253,12 +260,17 @@ const hasVisibleNetworkSettings = computed(
       canShowTunStack.value ||
       isVisibleAllowLan.value),
 )
+const isDae = computed(() => activeBackend.value?.type === 'dae')
+// dae has no clash config to patch, but it can report its own updates; the
+// auto-upgrade toggle stays clash-only since a dae upgrade restarts the daemon.
 const hasVisibleUpgradeSettings = computed(
   () =>
-    can('configPatch') &&
-    !!configs.value &&
     !activeBackend.value?.disableUpgradeCore &&
-    (isVisibleCheckUpgrade.value || (checkUpgradeCore.value && isVisibleAutoUpgrade.value)),
+    (isDae.value
+      ? can('coreUpdateCheck') && isVisibleCheckUpgrade.value
+      : can('configPatch') &&
+        !!configs.value &&
+        (isVisibleCheckUpgrade.value || (checkUpgradeCore.value && isVisibleAutoUpgrade.value))),
 )
 const hasVisibleItems = computed(
   () =>

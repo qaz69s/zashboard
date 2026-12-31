@@ -4,6 +4,7 @@ import {
   createDaeEventSource,
   createDaeProbeAPI,
   fetchDaeConnectionsAPI,
+  fetchDaeCoreUpgradeAPI,
   fetchDaeFlowsAPI,
   fetchDaeGroupAPI,
   fetchDaeGroupsAPI,
@@ -23,6 +24,7 @@ import {
   selectDaeGroupMemberAPI,
   startDaeReloadAPI,
   updateDaeGeoDataAPI,
+  upgradeDaeCoreAPI,
   upgradeDaeUIAPI,
   waitForDaeOperation,
 } from '@/api/dae'
@@ -910,7 +912,19 @@ export const daeDriver: Driver = {
 
       return `${engine.name} ${engine.version}`
     },
-    upgradeCore: () => unsupported('upgradeCore'),
+    // dae has a single release channel, so the requested channel is ignored.
+    upgradeCore: async () => {
+      await upgradeDaeCoreAPI()
+    },
+    checkCoreUpdate: async () => {
+      const status = await fetchDaeCoreUpgradeAPI()
+
+      return {
+        available: status.update_available === true,
+        current: status.current || '',
+        latest: status.latest || '',
+      }
+    },
     restartCore: () => unsupported('restartCore'),
     upgradeUI: async () => {
       await upgradeDaeUIAPI()

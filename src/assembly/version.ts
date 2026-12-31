@@ -14,6 +14,8 @@ import { driver } from './driver'
 
 export const version = ref()
 export const isCoreUpdateAvailable = ref(false)
+// Newest core version the backend reported, when it reports one (dae).
+export const latestCoreVersion = ref('')
 export const isUIUpdateAvailable = ref(false)
 export const zashboardVersion = ref(__APP_VERSION__)
 
@@ -70,6 +72,35 @@ export const upgradeCore = (channel: 'release' | 'alpha' | 'auto') =>
 
 export const upgradeUI = () => driver().system.upgradeUI()
 
+const RESTART_POLL_DELAY = 2000
+const RESTART_POLL_INTERVAL = 1500
+const RESTART_TIMEOUT = 120000
+
+// After a core upgrade that restarts the backend (dae exits and its service
+// manager starts it again), wait until it answers again: either it was seen
+// down and is back, or it already reports a different version.
+export const waitForCoreRestart = async (previousVersion: string) => {
+  const deadline = Date.now() + RESTART_TIMEOUT
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  let sawDown = false
+
+  await sleep(RESTART_POLL_DELAY)
+
+  while (Date.now() < deadline) {
+    try {
+      const current = await driver().system.fetchVersion()
+
+      if (sawDown || current !== previousVersion) return current
+    } catch {
+      sawDown = true
+    }
+
+    await sleep(RESTART_POLL_INTERVAL)
+  }
+
+  throw new Error('core restart timeout')
+}
+
 const probeBackendVersion = async (backend: Backend) => {
   const startAt = Date.now()
   let versionString: string
@@ -108,7 +139,8 @@ const probeBackendVersion = async (backend: Backend) => {
 
   isCoreUpdateAvailable.value = await fetchIsCoreUpdateAvailable()
 
-  if (isCoreUpdateAvailable.value && autoUpgradeCore.value) {
+  // A dae core upgrade restarts the daemon, so it only ever runs on request.
+  if (isCoreUpdateAvailable.value && autoUpgradeCore.value && backend.type !== 'dae') {
     upgradeCore('auto').catch(() => {})
   }
 }
@@ -127,6 +159,7 @@ export const probeActiveBackend = () => {
   resetCapabilities()
   version.value = ''
   isCoreUpdateAvailable.value = false
+  latestCoreVersion.value = ''
   backendProbe.value = backend
     ? { uuid: backend.uuid, status: 'probing', latency: 0, message: '' }
     : undefined
@@ -136,6 +169,20 @@ export const probeActiveBackend = () => {
 }
 
 const fetchIsCoreUpdateAvailable = async () => {
+  const checkCoreUpdate = driver().system.checkCoreUpdate
+
+  if (checkCoreUpdate) {
+    try {
+      const { available, latest } = await checkCoreUpdate()
+
+      latestCoreVersion.value = latest
+
+      return available
+    } catch {
+      return false
+    }
+  }
+
   const versionNumber = mihomo.value?.[1] ?? version.value
   const { assets } = await fetchWithLocalCache<{ assets: { name: string }[] }>(
     MIHOMO_CHANNEL[mihomo.value?.[0] ?? MIHOMO.Meta].check_update_url,

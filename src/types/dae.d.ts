@@ -130,7 +130,22 @@ export type DaeCapabilities = {
       lifecycle?: { file_values: 'start' | 'activation'; overrides_persist: boolean }
     }
     ui_upgrade?: DaeAvailable & { source?: string }
+    core_upgrade?: DaeAvailable & { source?: string }
   }
+}
+
+export type DaeCoreUpgradeStatus = {
+  current: string
+  latest: string
+  asset: string
+  update_available: boolean
+  source: string
+}
+
+export type DaeCoreUpgradeAccepted = {
+  from: string
+  to: string
+  asset: string
 }
 
 export type DaeUIUpgradeResult = {
