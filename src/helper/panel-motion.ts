@@ -11,7 +11,7 @@ export type PanelMotion = {
 // its pace instead of restarting a fixed-length curve.
 type Spring = { damping: number; stiffness: number }
 
-const OPEN_SPRING: Spring = { damping: 0.84, stiffness: 340 }
+const OPEN_SPRING: Spring = { damping: 0.9, stiffness: 380 }
 const CLOSE_SPRING: Spring = { damping: 1, stiffness: 460 }
 
 const SAMPLE_MS = 1000 / 120

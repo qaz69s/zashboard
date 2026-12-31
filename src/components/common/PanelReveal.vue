@@ -20,7 +20,7 @@
       />
       <RoundedClip>
         <div
-          class="base-container overlay-glass pointer-events-none absolute inset-0 rounded-none shadow-none"
+          class="panel-reveal-glass base-container overlay-glass pointer-events-none absolute inset-0 rounded-none shadow-none"
         />
         <div
           class="panel-reveal-content relative flex min-h-0 flex-1 flex-col gap-2 p-2"
@@ -129,21 +129,17 @@ const smoothstep = (value: number) => {
   const t = clamp01(value)
   return t * t * (3 - 2 * t)
 }
-// How much of the opening spring's overshoot shows as the panel swelling past
-// its final size before it settles (Clarity's container transform does the same).
-const OVERSHOOT_SCALE = 0.35
 const translate = (x: number, y: number) => `translate3d(${x}px, ${y}px, 0)`
 const effectsAt = (progress: number) => {
   const { dx, dy, dw, dh, width, height } = geometry
   const rest = 1 - progress
   const clipped = Math.max(0, rest)
-  // Geometry never travels past its target: the spring's overshoot is shown as
-  // a slight swell of the whole panel, anchored on the card's corner, instead.
+  // Only transform and opacity are animated so every frame stays on the
+  // compositor: no clip-path, no scale of the whole panel (which re-rasters
+  // the glass and every member card on each frame).
   const x = dx * clipped
   const y = dy * clipped
-  const swell = 1 + Math.max(0, progress - 1) * OVERSHOOT_SCALE
   return [
-    [panelRef.value, { transform: `scale(${swell})` }],
     [clips[0], { transform: translate(x, y) }],
     [clips[1], { transform: translate(-dw * clipped, 0) }],
     [clips[2], { transform: translate(0, -dh * clipped) }],
@@ -156,13 +152,7 @@ const effectsAt = (progress: number) => {
         opacity: String(clamp01((progress - 0.05) / 0.35)),
       },
     ],
-    [
-      bodyRef.value,
-      {
-        opacity: String(clamp01(progress)),
-        clipPath: `inset(${Math.max(0, y)}px 0px 0px 0px)`,
-      },
-    ],
+    [bodyRef.value, { opacity: String(clamp01(progress / 0.6)) }],
     [
       shadowRef.value,
       {
@@ -215,7 +205,6 @@ const settle = (target: number) => {
   cancelAnimations()
   animating.value = false
   panelRef.value!.style.height = ''
-  if (bodyRef.value) bodyRef.value.style.clipPath = ''
 }
 
 const animateTo = (target: number) => {
@@ -252,8 +241,8 @@ const animateTo = (target: number) => {
 
 // Member cards rise in one after another once the frame has grown past half
 // its way, the way Clarity's popover reveals its nodes.
-const STAGGER_DELAY = 80
-const STAGGER_STEP = 30
+const STAGGER_DELAY = 0
+const STAGGER_STEP = 18
 const STAGGER_MAX = 8
 const staggerMembers = (start: number) => {
   const cards = bodyRef.value?.querySelectorAll<HTMLElement>('.grid > *')
@@ -263,11 +252,11 @@ const staggerMembers = (start: number) => {
     .forEach((card, index) => {
       const animation = card.animate(
         [
-          { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.97)' },
-          { opacity: 1, transform: 'none' },
+          { opacity: 0, transform: 'translate3d(0, 6px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' },
         ],
         {
-          duration: 320,
+          duration: 260,
           delay: STAGGER_DELAY + STAGGER_STEP * Math.min(index, STAGGER_MAX),
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           fill: 'backwards',
@@ -342,7 +331,29 @@ onBeforeUnmount(reset)
 
 .panel-reveal-moving :deep(.panel-reveal-clip),
 .panel-reveal-moving .panel-reveal-content,
-.panel-reveal-moving .panel-reveal-header {
-  will-change: transform;
+.panel-reveal-moving .panel-reveal-header,
+.panel-reveal-moving .panel-reveal-body {
+  will-change: transform, opacity;
+}
+
+/* backdrop-filter is re-sampled on every frame the panel moves, which is what
+   makes the transform stutter on phones. Use a near-opaque surface while it
+   moves and bring the glass back once it has landed. */
+.panel-reveal-glass {
+  transition: background-color 160ms ease-out;
+}
+
+.panel-reveal-moving .panel-reveal-glass {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: color-mix(in oklab, var(--color-base-100) 96%, transparent) !important;
+}
+
+.panel-reveal-panel :deep(.scrollbar-hidden) {
+  scrollbar-width: none;
+}
+
+.panel-reveal-panel :deep(.scrollbar-hidden)::-webkit-scrollbar {
+  display: none;
 }
 </style>
