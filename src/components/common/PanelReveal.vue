@@ -106,6 +106,7 @@ let sourceElement: HTMLElement | undefined
 let sourceStyle = { opacity: '', pointerEvents: '', zIndex: '' }
 let geometry = { dx: 0, dy: 0, dw: 0, dh: 0, width: 0, height: 0 }
 let animations: Animation[] = []
+let staggers: Animation[] = []
 let operation = 0
 
 const measureGeometry = () => {
@@ -124,14 +125,25 @@ const measureGeometry = () => {
 }
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value))
+const smoothstep = (value: number) => {
+  const t = clamp01(value)
+  return t * t * (3 - 2 * t)
+}
+// How much of the opening spring's overshoot shows as the panel swelling past
+// its final size before it settles (Clarity's container transform does the same).
+const OVERSHOOT_SCALE = 0.35
 const translate = (x: number, y: number) => `translate3d(${x}px, ${y}px, 0)`
 const effectsAt = (progress: number) => {
   const { dx, dy, dw, dh, width, height } = geometry
   const rest = 1 - progress
   const clipped = Math.max(0, rest)
-  const x = dx * rest
-  const y = dy * rest
+  // Geometry never travels past its target: the spring's overshoot is shown as
+  // a slight swell of the whole panel, anchored on the card's corner, instead.
+  const x = dx * clipped
+  const y = dy * clipped
+  const swell = 1 + Math.max(0, progress - 1) * OVERSHOOT_SCALE
   return [
+    [panelRef.value, { transform: `scale(${swell})` }],
     [clips[0], { transform: translate(x, y) }],
     [clips[1], { transform: translate(-dw * clipped, 0) }],
     [clips[2], { transform: translate(0, -dh * clipped) }],
@@ -158,7 +170,7 @@ const effectsAt = (progress: number) => {
       },
     ],
     [sourceElement, { opacity: String(1 - clamp01(progress / 0.25)) }],
-    [backdropRef.value, { opacity: String(clamp01(progress)) }],
+    [backdropRef.value, { opacity: String(smoothstep(progress)) }],
   ] as const
 }
 
@@ -176,9 +188,15 @@ const cancelAnimations = () => {
   animations = []
 }
 
+const cancelStaggers = () => {
+  for (const animation of staggers) animation.cancel()
+  staggers = []
+}
+
 const reset = () => {
   operation++
   cancelAnimations()
+  cancelStaggers()
   if (sourceElement) Object.assign(sourceElement.style, sourceStyle)
   sourceElement = undefined
   dimState.value = 0
@@ -210,6 +228,7 @@ const animateTo = (target: number) => {
     return
   }
 
+  if (target === 0) cancelStaggers()
   const motion = createPanelMotion(state, target)
   dimState.value = { motion, start }
   animating.value = true
@@ -228,6 +247,35 @@ const animateTo = (target: number) => {
     animations.push(animation)
   })
   animations[0].onfinish = () => settle(target)
+  if (target === 1 && state === 0) staggerMembers(start)
+}
+
+// Member cards rise in one after another once the frame has grown past half
+// its way, the way Clarity's popover reveals its nodes.
+const STAGGER_DELAY = 80
+const STAGGER_STEP = 30
+const STAGGER_MAX = 8
+const staggerMembers = (start: number) => {
+  const cards = bodyRef.value?.querySelectorAll<HTMLElement>('.grid > *')
+  if (!cards) return
+  Array.from(cards)
+    .slice(0, 24)
+    .forEach((card, index) => {
+      const animation = card.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.97)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        {
+          duration: 320,
+          delay: STAGGER_DELAY + STAGGER_STEP * Math.min(index, STAGGER_MAX),
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        },
+      )
+      animation.startTime = start
+      staggers.push(animation)
+    })
 }
 
 const prepare = async (source: HTMLElement) => {
@@ -235,7 +283,11 @@ const prepare = async (source: HTMLElement) => {
   sourceElement = source
   const { opacity, pointerEvents, zIndex } = source.style
   sourceStyle = { opacity, pointerEvents, zIndex }
-  panelStyle.value = props.getPanelStyle(source.getBoundingClientRect())
+  const style = props.getPanelStyle(source.getBoundingClientRect())
+  panelStyle.value = {
+    ...style,
+    transformOrigin: `${'right' in style ? 'right' : 'left'} ${'bottom' in style ? 'bottom' : 'top'}`,
+  }
   Object.assign(source.style, { pointerEvents: 'none', zIndex: '51' })
   active.value = true
   animating.value = true
