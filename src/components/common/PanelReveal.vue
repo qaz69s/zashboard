@@ -136,6 +136,7 @@ let animations: Animation[] = []
 let depthAnimations: Animation[] = []
 let memberAnimations: Animation[] = []
 let depthState: number | { motion: PanelMotion; start: number } = 0
+let compact: HTMLElement | undefined
 let operation = 0
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value))
@@ -188,6 +189,52 @@ const measureGeometry = () => {
   }
 }
 
+/*
+ * Header hand-off without reflow: a static snapshot of the card (same width,
+ * padding and truncation as on the page) rides on the frame next to the
+ * full-width header and the two fade through early in the motion. At progress 0
+ * only the snapshot shows, so the panel is pixel-identical to the card at both
+ * ends: no text squeeze while growing, no jump when it lands back.
+ */
+// Fade-through rather than a long cross-fade, so the two headers are never
+// both readable at once (no doubled text while the edges are still moving).
+const compactOpacity = (progress: number) => 1 - clamp01((progress - 0.03) / 0.12)
+const headerOpacity = (progress: number) => clamp01((progress - 0.12) / 0.18)
+
+const ensureCompact = () => {
+  if (compact || !sourceElement || !contentRef.value) return
+  const rect = sourceRect()
+  const clone = sourceElement.cloneNode(true) as HTMLElement
+  clone.classList.remove('bounce-in', 'scale-85', 'opacity-0')
+  clone.classList.add('panel-reveal-compact')
+  clone.removeAttribute('id')
+  clone.setAttribute('aria-hidden', 'true')
+  Object.assign(clone.style, {
+    position: 'absolute',
+    inset: 'auto',
+    left: '0px',
+    top: '0px',
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+    margin: '0px',
+    opacity: '1',
+    transform: '',
+    pointerEvents: 'none',
+    background: 'transparent',
+    boxShadow: 'none',
+    backdropFilter: 'none',
+    webkitBackdropFilter: 'none',
+    zIndex: '11',
+  })
+  contentRef.value.prepend(clone)
+  compact = clone
+}
+
+const removeCompact = () => {
+  compact?.remove()
+  compact = undefined
+}
+
 const frameEffects = (progress: number) => {
   const { dx, dy, dw, dh, width, height, fromRight } = geometry
   // The frame never shrinks below the card; the opening spring's small
@@ -205,7 +252,20 @@ const frameEffects = (progress: number) => {
     // corner (left column: left edge, right column: right edge).
     [contentRef.value, { transform: translate(fromRight ? -dw * rest : 0, dh * rest) }],
     // Header name tracks the frame's left edge in both cases.
-    [headerRef.value, { transform: translate(fromRight ? dw * rest : 0, 0) }],
+    [
+      headerRef.value,
+      {
+        transform: translate(fromRight ? dw * rest : 0, 0),
+        opacity: String(headerOpacity(progress)),
+      },
+    ],
+    [
+      compact,
+      {
+        transform: translate(fromRight ? dw * rest : 0, 0),
+        opacity: String(compactOpacity(progress)),
+      },
+    ],
     [
       shadowRef.value,
       {
@@ -290,6 +350,7 @@ const clearInline = (elements: (HTMLElement | null | undefined)[], props: string
 const reset = () => {
   operation++
   cancelAnimations()
+  removeCompact()
   if (sourceElement) Object.assign(sourceElement.style, sourceStyle)
   if (pageElement) Object.assign(pageElement.style, pageStyle)
   sourceElement = undefined
@@ -311,6 +372,8 @@ const settle = (target: number) => {
   depthState = 1
   renderAll(1, 1, true)
   animating.value = false
+  removeCompact()
+  if (headerRef.value) headerRef.value.style.opacity = ''
   panelRef.value!.style.height = ''
   // Leave the settled panel with no per-element transforms so it lays out and
   // scrolls like normal content.
@@ -347,6 +410,7 @@ const animateTo = (target: number) => {
   const motion = createPanelMotion(state, target)
   dimState.value = { motion, start }
   animating.value = true
+  ensureCompact()
   if (pageElement) pageElement.style.willChange = 'transform'
   renderAll(state, depth, opening)
 
@@ -429,13 +493,17 @@ const prepare = async (source: HTMLElement) => {
 
   let previousSize = ''
   let stable = 0
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 20; i++) {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     if (token !== operation) return
-    const size = `${panelRef.value!.offsetHeight}:${contentRef.value!.scrollHeight}`
+    // Wait until the body (a virtualised grid that measures its own width
+    // and rows) has stopped changing size, so the frame never animates towards
+    // a height that then reflows under it.
+    const body = bodyRef.value
+    const size = `${panelRef.value!.offsetHeight}:${contentRef.value!.scrollHeight}:${body?.offsetWidth}:${body?.querySelectorAll('.grid > *').length}`
     stable = size === previousSize ? stable + 1 : 0
     previousSize = size
-    if (stable >= 1) break
+    if (stable >= 2) break
   }
   if (!open.value) {
     reset()
@@ -450,6 +518,11 @@ const prepare = async (source: HTMLElement) => {
     const cy = window.innerHeight / 2 - rect.top
     pageElement.style.transformOrigin = `${cx}px ${cy}px`
   }
+  // Match the card's own surface when it is opaque, so the hand-off shows no
+  // change of shade.
+  const surface = panelRef.value!.querySelector<HTMLElement>('.panel-reveal-surface')
+  const cardColor = getComputedStyle(source).backgroundColor
+  if (surface && /^rgb\(/.test(cardColor)) surface.style.backgroundColor = cardColor
   // Hard hand-off: the panel covers the card pixel for pixel at progress 0,
   // so the card is simply hidden while the panel exists (no cross-fade).
   source.style.opacity = '0'
