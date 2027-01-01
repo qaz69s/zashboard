@@ -9,9 +9,14 @@
       >
         <div class="setting-item-label">{{ $t('upgradeDashboard') }}</div>
         <button
-          :class="twMerge('btn btn-sm', isUIUpgrading ? 'animate-pulse' : '')"
+          :class="twMerge('btn btn-sm relative min-w-11', isUIUpgrading ? 'animate-pulse' : '')"
+          :aria-label="$t('upgradeDashboard')"
           @click="handlerClickUpgradeUI"
         >
+          <span
+            v-if="isUIUpdateAvailable"
+            class="update-dot -top-0.5 -right-0.5"
+          ></span>
           <ArrowUpCircleIcon class="h-4 w-4" />
         </button>
       </SettingItem>
@@ -197,7 +202,9 @@
 
 <script setup lang="ts">
 import { can, showDisplayAllFeatures } from '@/assembly/backend'
-import { upgradeUI } from '@/assembly/version'
+import { isUIUpdateAvailable, upgradeUI } from '@/assembly/version'
+import { showConfirmDialog } from '@/helper/confirm-dialog'
+import { i18n } from '@/i18n'
 import DashboardSettings from '@/components/common/DashboardSettings.vue'
 import SelectInput from '@/components/common/SelectInput.vue'
 import TextInput from '@/components/common/TextInput.vue'
@@ -277,6 +284,11 @@ const showDashboardUpgrade = computed(() => can('dashboardUpgrade'))
 const isUIUpgrading = ref(false)
 const handlerClickUpgradeUI = async () => {
   if (isUIUpgrading.value) return
+  const { confirmed } = await showConfirmDialog({
+    title: i18n.global.t('upgradeDashboard'),
+    message: i18n.global.t('upgradeDashboardConfirm'),
+  })
+  if (!confirmed || isUIUpgrading.value) return
   isUIUpgrading.value = true
   const notifyKey = notifyActionPending('upgradeDashboard')
   try {

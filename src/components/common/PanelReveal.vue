@@ -132,6 +132,8 @@ let sourceStyle = { opacity: '', pointerEvents: '', zIndex: '' }
 let pageElement: HTMLElement | undefined
 let pageStyle = { transform: '', transformOrigin: '', willChange: '' }
 let geometry = { dx: 0, dy: 0, dw: 0, dh: 0, width: 0, height: 0, fromRight: false }
+// Progress at which the growing frame fully covers each member card.
+let memberReach: number[] = []
 let animations: Animation[] = []
 let depthAnimations: Animation[] = []
 let memberAnimations: Animation[] = []
@@ -187,6 +189,30 @@ const measureGeometry = () => {
     height: final.height,
     fromRight: 'right' in panelStyle.value,
   }
+  memberReach = memberCards().map((card) => reachOf(card.getBoundingClientRect(), final))
+}
+
+/*
+ * The frame is the rect [x, x + W - dw*r] x [y, y + H - dh*r] in panel
+ * coordinates (r = 1 - progress, x = dx*r, y = dy*r). A member card is only
+ * shown once that rect contains it whole, so no card is ever seen cut by the
+ * frame's edge, whichever corner the panel grows from.
+ */
+const reachOf = (card: DOMRect, final: DOMRect) => {
+  const { dx, dy, dw, dh, width, height } = geometry
+  const left = card.left - final.left
+  const right = card.right - final.left
+  const top = card.top - final.top
+  const bottom = card.bottom - final.top
+  let rest = 1
+  const limit = (value: number) => {
+    rest = Math.min(rest, Math.max(0, value))
+  }
+  if (dx > 0) limit(left / dx)
+  if (dw - dx > 0) limit((width - right) / (dw - dx))
+  if (dy > 0) limit(top / dy)
+  if (dh - dy > 0) limit((height - bottom) / (dh - dy))
+  return 1 - rest
 }
 
 /*
@@ -236,7 +262,7 @@ const removeCompact = () => {
 }
 
 const frameEffects = (progress: number) => {
-  const { dx, dy, dw, dh, width, height, fromRight } = geometry
+  const { dx, dy, dw, dh, width, height } = geometry
   // The frame never shrinks below the card; the opening spring's small
   // overshoot is absorbed at the final size.
   const rest = Math.max(0, 1 - progress)
@@ -248,21 +274,22 @@ const frameEffects = (progress: number) => {
     [clips[1], { transform: translate(-dw * rest, 0) }],
     [clips[2], { transform: translate(0, -dh * rest) }],
     [clips[3], { transform: translate(dw * rest, 0) }],
-    // Content is laid out at the final size and rides on the frame's anchored
-    // corner (left column: left edge, right column: right edge).
-    [contentRef.value, { transform: translate(fromRight ? -dw * rest : 0, dh * rest) }],
-    // Header name tracks the frame's left edge in both cases.
+    // The body stays put at its final position and the frame uncovers it, so
+    // the grid never slides sideways under the frame's edge.
+    [contentRef.value, { transform: translate(-x, dh * rest - y) }],
+    // Header rides on the frame's top-left corner; its end group tracks the
+    // right edge (headerEndEffects).
     [
       headerRef.value,
       {
-        transform: translate(fromRight ? dw * rest : 0, 0),
+        transform: translate(x, y),
         opacity: String(headerOpacity(progress)),
       },
     ],
     [
       compact,
       {
-        transform: translate(fromRight ? dw * rest : 0, 0),
+        transform: translate(x, y),
         opacity: String(compactOpacity(progress)),
       },
     ],
@@ -300,12 +327,22 @@ const memberCards = () =>
   Array.from(bodyRef.value?.querySelectorAll<HTMLElement>('.grid > *') ?? []).slice(0, 24)
 
 const memberEffects = (progress: number, index: number, opening: boolean) => {
-  const stagger = 0.03 * Math.min(index, 8)
-  const k = opening ? ease((progress - 0.38 - stagger) / 0.42) : ease((progress - 0.62) / 0.3)
-  const scale = 0.94 + 0.06 * k
+  const reach = memberReach[index] ?? 0.6
+  let k: number
+  if (opening) {
+    // Rise in as the frame passes the card (a touch before it is fully
+    // inside, while still faint), always finishing before the frame lands so
+    // nothing pops in at the end.
+    const startAt = Math.min(Math.max(reach - 0.08, 0.3) + 0.015 * Math.min(index, 6), 0.84)
+    k = ease((progress - startAt) / (0.96 - startAt))
+  } else {
+    // Closing: be gone before the frame gets back to the card.
+    const goneAt = Math.min(reach + 0.02, 0.82)
+    k = ease((progress - goneAt) / 0.16)
+  }
   return {
     opacity: String(k),
-    transform: `${translate(0, (1 - k) * (opening ? 8 : -6))} scale(${scale})`,
+    transform: `${translate(0, (1 - k) * (opening ? 6 : -4))} scale(${0.97 + 0.03 * k})`,
   }
 }
 
@@ -430,7 +467,7 @@ const animateTo = (target: number) => {
   )
 
   // Members
-  const origin = geometry.fromRight ? 'right top' : 'left top'
+  const origin = 'center top'
   memberCards().forEach((card, index) => {
     card.style.transformOrigin = origin
     memberAnimations.push(
@@ -493,7 +530,7 @@ const prepare = async (source: HTMLElement) => {
 
   let previousSize = ''
   let stable = 0
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 10; i++) {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     if (token !== operation) return
     // Wait until the body (a virtualised grid that measures its own width

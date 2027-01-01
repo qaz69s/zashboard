@@ -13,7 +13,6 @@ import {
   latestCoreVersion,
   restartCore,
   upgradeCore,
-  upgradeUI,
   version,
   waitForCoreRestart,
 } from '@/assembly/version'
@@ -29,7 +28,6 @@ import {
   ArrowPathIcon,
   ArrowPathRoundedSquareIcon,
   ArrowUpCircleIcon,
-  ArrowUpOnSquareIcon,
   DocumentTextIcon,
   PencilSquareIcon,
   TrashIcon,
@@ -64,7 +62,6 @@ const isDNSCacheFlushing = ref(false)
 const isFakeIPFlushing = ref(false)
 const isSmartWeightsFlushing = ref(false)
 const isDaeCoreUpgrading = ref(false)
-const isDashboardUpgrading = ref(false)
 
 // dae replaces its binary, answers 202 and restarts; wait for it to come back
 // and start a fresh session so version, capabilities and streams reconnect.
@@ -163,26 +160,6 @@ export const backendActions = computed<BackendAction[]>(() => {
       running: false,
       opensModal: true,
       run: () => (showUpgradeCoreModal.value = true),
-    })
-  }
-
-  if (isDae && can('dashboardUpgrade')) {
-    actions.push({
-      key: k.upgradeDashboard,
-      label: 'upgradeDashboard',
-      icon: ArrowUpOnSquareIcon,
-      running: isDashboardUpgrading.value,
-      opensModal: false,
-      run: () =>
-        runOnce(
-          'upgradeDashboard',
-          isDashboardUpgrading,
-          upgradeUI,
-          'upgradeSuccess',
-          // dae swapped the files on disk; reload so the new build is served.
-          () => setTimeout(() => window.location.reload(), 1000),
-          { title: 'upgradeDashboard', message: 'upgradeDashboardConfirm' },
-        ),
     })
   }
 

@@ -12,21 +12,21 @@
         >
           <div class="flex w-full flex-col gap-3">
             <div class="flex items-center gap-2 px-1">
-              <div class="indicator">
-                <span
-                  v-if="isCoreUpdateAvailable"
-                  class="indicator-item top-1 -right-1 flex"
-                >
-                  <span class="bg-secondary absolute h-2 w-2 animate-ping rounded-full"></span>
-                  <span class="bg-secondary h-2 w-2 rounded-full"></span>
-                </span>
+              <div class="flex items-center">
                 <a
                   class="flex cursor-pointer items-center gap-2 font-semibold"
                   :href="coreBrand.url"
                   target="_blank"
                 >
                   {{ $t('backend') }}
-                  <BackendVersion class="text-sm font-normal" />
+                  <span class="relative inline-flex items-center">
+                    <BackendVersion class="text-sm font-normal" />
+                    <span
+                      v-if="isCoreUpdateAvailable"
+                      class="update-dot -top-0.5 -right-2"
+                      :title="$t('latestCoreVersion')"
+                    ></span>
+                  </span>
                 </a>
                 <span
                   v-if="isCoreUpdateAvailable && latestCoreVersion"
@@ -53,11 +53,15 @@
         >
           <div class="setting-item-label">{{ $t(action.label) }}</div>
           <button
-            :class="['btn btn-sm min-w-11', action.key === k.upgradeCore && 'btn-neutral']"
+            class="btn btn-sm relative min-w-11"
             :disabled="action.running"
             :aria-label="$t(action.label)"
             @click="action.run()"
           >
+            <span
+              v-if="action.key === k.upgradeCore && isCoreUpdateAvailable"
+              class="update-dot -top-0.5 -right-0.5"
+            ></span>
             <span
               v-if="action.running"
               class="loading loading-spinner h-4 w-4"
