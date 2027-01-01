@@ -35,6 +35,8 @@ import type {
   DaeProviderList,
   DaeRoutingTrace,
   DaeRuleList,
+  DaeRuleProvider,
+  DaeRuleProviderList,
   DaeRuntime,
   DaeRuntimeMemory,
   DaeRuntimeOutbounds,
@@ -199,6 +201,11 @@ export const refreshDaeProviderAPI = (providerId: string) =>
   settled(post<DaeOperationAccepted>(`/providers/${seg(providerId)}/refresh`))
 
 export const fetchDaeRulesAPI = () => get<DaeRuleList>('/rules')
+
+export const fetchDaeRuleProvidersAPI = () => get<DaeRuleProviderList>('/rule-providers')
+
+export const refreshDaeRuleProviderAPI = (name: string) =>
+  post<DaeRuleProvider>(`/rule-providers/${seg(name)}/refresh`)
 
 export const fetchDaeConnectionsAPI = (params?: { type?: 'tcp' | 'udp' | 'all'; limit?: number }) =>
   get<DaeConnectionList>('/connections', { params: { detail: 'full', ...params } })

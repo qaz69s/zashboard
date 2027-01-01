@@ -120,6 +120,7 @@ const daeCaps = computed<Caps>(() => {
 
     latencyTest: resources?.probes?.available === true,
     proxyProviderUpdate: resources?.providers?.can_refresh === true,
+    ruleProviders: resources?.rule_providers?.available === true,
     flushDNSCache: resources?.dns_cache?.flush === true,
     dnsQuery: resources?.dns_query?.available === true,
     connectionsClose: resources?.connections?.can_close === true,

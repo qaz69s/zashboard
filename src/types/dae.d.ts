@@ -97,6 +97,7 @@ export type DaeCapabilities = {
     }
     routing_trace?: DaeAvailable
     rules?: DaeAvailable & { max_rules?: number }
+    rule_providers?: DaeAvailable & { can_refresh?: boolean }
     events?: DaeAvailable & { kinds?: string[]; heartbeat_seconds?: number }
     logs?: DaeAvailable & {
       levels?: string[]
@@ -310,6 +311,27 @@ export type DaeRoutingRule = {
   must: boolean
   source: DaeRuleSource
   kind: 'rule' | 'fallback'
+  rule_sets?: string[]
+  size?: number
+}
+
+export type DaeRuleProvider = {
+  name: string
+  behavior: string
+  format: string
+  kind: 'url' | 'file'
+  url_redacted: string | null
+  path: string | null
+  rule_count: number
+  skipped_count: number
+  interval_seconds: number
+  updated_at: string | null
+  status: 'loaded' | 'pending'
+  last_error: { code: string; message: string } | null
+}
+
+export type DaeRuleProviderList = {
+  providers: DaeRuleProvider[]
 }
 
 export type DaeRuleList = {

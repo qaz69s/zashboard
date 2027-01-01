@@ -11,6 +11,7 @@ import {
   fetchDaeMemoryHistoryAPI,
   fetchDaeNodesAPI,
   fetchDaeProvidersAPI,
+  fetchDaeRuleProvidersAPI,
   fetchDaeRulesAPI,
   fetchDaeRuntimeAPI,
   fetchDaeRuntimeMemoryAPI,
@@ -21,6 +22,7 @@ import {
   probeDaeChannel,
   queryDaeDnsAPI,
   refreshDaeProviderAPI,
+  refreshDaeRuleProviderAPI,
   selectDaeGroupMemberAPI,
   startDaeReloadAPI,
   updateDaeGeoDataAPI,
@@ -50,6 +52,7 @@ import type {
   History,
   Proxy,
   ProxyProvider,
+  RuleProvider,
 } from '@/types'
 import axios from 'axios'
 import pLimit from 'p-limit'
@@ -535,19 +538,37 @@ const testGroup = async (name: string, url?: string) => {
   return latencies
 }
 
+const fetchRuleProviders = async (): Promise<RuleProvider[]> => {
+  try {
+    const { providers } = await fetchDaeRuleProvidersAPI()
+
+    return providers.map((provider) => ({
+      name: provider.name,
+      behavior: provider.behavior,
+      format: provider.format,
+      ruleCount: provider.rule_count,
+      type: 'Rule',
+      updatedAt: provider.updated_at ?? '',
+      vehicleType: provider.kind === 'url' ? 'HTTP' : 'File',
+    }))
+  } catch {
+    return []
+  }
+}
+
 const fetchRules = async (): Promise<RulesPayload> => {
-  const { rules } = await fetchDaeRulesAPI()
+  const [{ rules }, providers] = await Promise.all([fetchDaeRulesAPI(), fetchRuleProviders()])
 
   return {
     rules: rules.map((rule) => ({
       type: rule.kind === 'fallback' ? 'fallback' : rule.must ? 'must' : '',
       payload: rule.expression,
       proxy: rule.outbound,
-      size: -1,
+      size: typeof rule.size === 'number' ? rule.size : -1,
       uuid: '',
       index: rule.index,
     })),
-    providers: [],
+    providers,
   }
 }
 
@@ -1027,7 +1048,9 @@ export const daeDriver: Driver = {
 
   rules: {
     fetch: fetchRules,
-    updateProvider: () => unsupported('updateRuleProvider'),
+    updateProvider: async (name) => {
+      await refreshDaeRuleProviderAPI(name)
+    },
     toggleDisabled: () => unsupported('toggleRuleDisabled'),
   },
 
