@@ -80,6 +80,16 @@ jobs:
           done
           ls -l release
 
+      # dae's online dashboard upgrade fetches <asset>.dgst next to the zip and
+      # refuses an archive whose sha256 differs (same format as dae's releases).
+      - name: Write sha256 digests
+        run: |
+          cd release
+          for f in *.zip; do
+            printf '%s  %s  sha256\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f" > "$f.dgst"
+          done
+          cat *.dgst
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -90,7 +100,9 @@ jobs:
           make_latest: 'true'
           fail_on_unmatched_files: true
           generate_release_notes: true
-          files: release/*.zip
+          files: |
+            release/*.zip
+            release/*.zip.dgst
 
   release-image:
     needs: version
