@@ -70,7 +70,22 @@ export const restartCore = () => driver().system.restartCore()
 export const upgradeCore = (channel: 'release' | 'alpha' | 'auto') =>
   driver().system.upgradeCore(channel)
 
-export const upgradeUI = () => driver().system.upgradeUI()
+// One upgrade per page: the silent auto-upgrade and the Settings button share
+// the same run instead of racing each other into the backend's upgrade lock.
+let uiUpgradeRun: Promise<void> | null = null
+export const isUIUpgrading = ref(false)
+
+export const upgradeUI = () => {
+  if (uiUpgradeRun) return uiUpgradeRun
+  isUIUpgrading.value = true
+  uiUpgradeRun = driver()
+    .system.upgradeUI()
+    .finally(() => {
+      uiUpgradeRun = null
+      isUIUpgrading.value = false
+    })
+  return uiUpgradeRun
+}
 
 const RESTART_POLL_DELAY = 2000
 const RESTART_POLL_INTERVAL = 1500
@@ -198,6 +213,8 @@ export const ZASHBOARD_REPO = 'qaz69s/zashboard'
 export const ZASHBOARD_REPO_URL = `https://github.com/${ZASHBOARD_REPO}`
 export const ZASHBOARD_UPSTREAM_REPO_URL = 'https://github.com/Zephyruso/zashboard'
 
+let autoUpgradeTried = false
+
 export const checkUIUpdate = async () => {
   const { tag_name } = await fetchWithLocalCache<{ tag_name: string }>(
     `https://api.github.com/repos/${ZASHBOARD_REPO}/releases/latest`,
@@ -212,7 +229,8 @@ export const checkUIUpdate = async () => {
   // active backend has been probed.
   await coreReady()
 
-  if (!can('dashboardUpgrade')) return
+  if (!can('dashboardUpgrade') || autoUpgradeTried) return
 
+  autoUpgradeTried = true
   upgradeUI().catch(() => {})
 }

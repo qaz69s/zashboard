@@ -202,7 +202,7 @@
 
 <script setup lang="ts">
 import { can, showDisplayAllFeatures } from '@/assembly/backend'
-import { isUIUpdateAvailable, upgradeUI } from '@/assembly/version'
+import { isUIUpdateAvailable, isUIUpgrading, upgradeUI } from '@/assembly/version'
 import { showConfirmDialog } from '@/helper/confirm-dialog'
 import { i18n } from '@/i18n'
 import DashboardSettings from '@/components/common/DashboardSettings.vue'
@@ -234,7 +234,7 @@ import {
 } from '@/store/settings'
 import { ArrowUpCircleIcon, QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
 import { twMerge } from 'tailwind-merge'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 const { showTip } = useTooltip()
 const k = GENERAL_ITEM_KEYS
@@ -281,15 +281,15 @@ const hasVisibleInteractionItems = computed(
 
 const showDashboardUpgrade = computed(() => can('dashboardUpgrade'))
 
-const isUIUpgrading = ref(false)
 const handlerClickUpgradeUI = async () => {
-  if (isUIUpgrading.value) return
-  const { confirmed } = await showConfirmDialog({
-    title: i18n.global.t('upgradeDashboard'),
-    message: i18n.global.t('upgradeDashboardConfirm'),
-  })
-  if (!confirmed || isUIUpgrading.value) return
-  isUIUpgrading.value = true
+  if (!isUIUpgrading.value) {
+    const { confirmed } = await showConfirmDialog({
+      title: i18n.global.t('upgradeDashboard'),
+      message: i18n.global.t('upgradeDashboardConfirm'),
+    })
+    if (!confirmed) return
+  }
+  // A running auto-upgrade is joined rather than started twice.
   const notifyKey = notifyActionPending('upgradeDashboard')
   try {
     await upgradeUI()
@@ -297,8 +297,6 @@ const handlerClickUpgradeUI = async () => {
     setTimeout(() => window.location.reload(), 1000)
   } catch (error) {
     notifyRequestError(error, notifyKey)
-  } finally {
-    isUIUpgrading.value = false
   }
 }
 </script>

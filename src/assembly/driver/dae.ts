@@ -66,6 +66,16 @@ import type {
   TrafficSample,
 } from './types'
 
+const UI_UPGRADE_WAIT = 3 * 60 * 1000
+const UI_UPGRADE_POLL = 2000
+
+const isUIUpgradeRunning = (error: unknown) => {
+  const response = (error as { response?: { status?: number; data?: unknown } })?.response
+  if (response?.status !== 409) return false
+  const body = response.data as { error?: { code?: string; message?: string } } | undefined
+  return body?.error?.code === 'state_conflict' && /already running/i.test(body.error.message ?? '')
+}
+
 const unsupported = (feature: string) => Promise.reject(new Error(`dae: ${feature} unsupported`))
 
 const toNumber = (value: string | number | null | undefined) => {
@@ -927,7 +937,19 @@ export const daeDriver: Driver = {
     },
     restartCore: () => unsupported('restartCore'),
     upgradeUI: async () => {
-      await upgradeDaeUIAPI()
+      // dae runs one UI upgrade at a time and answers 409 state_conflict to any
+      // other caller (the silent auto-upgrade, another tab). Wait for that run
+      // to finish instead of failing: keep asking until dae takes our request.
+      const deadline = Date.now() + UI_UPGRADE_WAIT
+      for (;;) {
+        try {
+          await upgradeDaeUIAPI()
+          return
+        } catch (error) {
+          if (!isUIUpgradeRunning(error) || Date.now() > deadline) throw error
+          await new Promise((resolve) => setTimeout(resolve, UI_UPGRADE_POLL))
+        }
+      }
     },
     getStorage: () => unsupported('getStorage'),
     setStorage: () => unsupported('setStorage'),
