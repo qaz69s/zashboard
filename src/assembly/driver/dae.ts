@@ -79,6 +79,42 @@ const isUIUpgradeRunning = (error: unknown) => {
   return body?.error?.code === 'state_conflict' && /already running/i.test(body.error.message ?? '')
 }
 
+const isReloadInProgress = (error: unknown) => {
+  const response = (error as { response?: { status?: number; data?: unknown } })?.response
+  if (response?.status !== 409) return false
+  const body = response.data as { error?: { code?: string; message?: string } } | undefined
+  return body?.error?.code === 'state_conflict' && /reload is already in progress/i.test(body.error.message ?? '')
+}
+
+const PROVIDER_REFRESH_WAIT = 2 * 60 * 1000
+const PROVIDER_REFRESH_POLL = 1500
+
+// A dae subscription refresh is a full reload, and every reload refetches all
+// subscriptions. So concurrent refreshes (Update all) share one request, and a
+// 409 from a reload already running is waited out instead of surfacing as an
+// error: dae queues one reload at a time.
+let providerRefreshInFlight: Promise<void> | null = null
+
+const refreshProviderCoalesced = (providerId: string) => {
+  if (providerRefreshInFlight) return providerRefreshInFlight
+  const run = async () => {
+    const deadline = Date.now() + PROVIDER_REFRESH_WAIT
+    for (;;) {
+      try {
+        await refreshDaeProviderAPI(providerId)
+        return
+      } catch (error) {
+        if (!isReloadInProgress(error) || Date.now() > deadline) throw error
+        await sleep(PROVIDER_REFRESH_POLL)
+      }
+    }
+  }
+  providerRefreshInFlight = run().finally(() => {
+    providerRefreshInFlight = null
+  })
+  return providerRefreshInFlight
+}
+
 const unsupported = (feature: string) => Promise.reject(new Error(`dae: ${feature} unsupported`))
 
 const toNumber = (value: string | number | null | undefined) => {
@@ -1039,7 +1075,7 @@ export const daeDriver: Driver = {
 
       if (!providerId) throw new Error(`dae: unknown provider ${name}`)
 
-      await refreshDaeProviderAPI(providerId)
+      await refreshProviderCoalesced(providerId)
     },
     healthCheckProvider: () => unsupported('healthCheckProvider'),
     fetchSmartWeights: () => Promise.resolve({}),
